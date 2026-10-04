@@ -2,18 +2,22 @@ package com.codepath.randompet
 
 import android.os.Bundle
 import android.util.Log
-import android.widget.Button
-import android.widget.ImageView
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import com.bumptech.glide.Glide
+import androidx.recyclerview.widget.DividerItemDecoration
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.codepath.asynchttpclient.AsyncHttpClient
 import com.codepath.asynchttpclient.callback.JsonHttpResponseHandler
 import okhttp3.Headers
 
 class MainActivity : AppCompatActivity() {
+
+    private lateinit var petList: MutableList<String>
+    private lateinit var rvPets: RecyclerView
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -24,28 +28,33 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-        val button = findViewById<Button>(R.id.petButton)
-        setupButton(button)
+        rvPets = findViewById(R.id.pet_list)
+        petList = mutableListOf()
+
+        fetchDogImages()
     }
 
-    private fun setupButton(button: Button) {
-        button.setOnClickListener {
-            fetchDogImage()
-        }
-    }
-
-    private fun fetchDogImage() {
+    private fun fetchDogImages() {
         val client = AsyncHttpClient()
-        val imageView = findViewById<ImageView>(R.id.pet_view)
-        client["https://dog.ceo/api/breeds/image/random", object : JsonHttpResponseHandler() {
+        client["https://dog.ceo/api/breeds/image/random/20", object : JsonHttpResponseHandler() {
             override fun onSuccess(statusCode: Int, headers: Headers, json: JSON) {
-                Log.d("Dog", "response successful: $json")
-                val petImageURL = json.jsonObject.getString("message")
-                Log.d("petImageURL", "pet image URL set: $petImageURL")
-                Glide.with(this@MainActivity)
-                    .load(petImageURL)
-                    .centerCrop()
-                    .into(imageView)
+                Log.d("Dog Success", "$json")
+
+                // Pull the list of image URLs out of the "message" array
+                val petImageArray = json.jsonObject.getJSONArray("message")
+                for (i in 0 until petImageArray.length()) {
+                    petList.add(petImageArray.getString(i))
+                }
+
+                // Hook the list up to the RecyclerView
+                val adapter = PetAdapter(petList)
+                rvPets.adapter = adapter
+                rvPets.layoutManager = LinearLayoutManager(this@MainActivity)
+
+                // Stretch: add divider lines between each item
+                rvPets.addItemDecoration(
+                    DividerItemDecoration(this@MainActivity, LinearLayoutManager.VERTICAL)
+                )
             }
 
             override fun onFailure(
@@ -54,7 +63,8 @@ class MainActivity : AppCompatActivity() {
                 errorResponse: String,
                 throwable: Throwable?
             ) {
-                Log.d("Dog Error", errorResponse)            }
+                Log.d("Dog Error", errorResponse)
+            }
         }]
     }
 }
